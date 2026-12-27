@@ -4,7 +4,8 @@ A live cricket score dashboard with ball-by-ball updates, innings summaries, fan
 
 ## Dashboard Preview
 
-![Krikbuzz Live dashboard](assets/krikbuzz-dashboard.jpg)
+<img width="1917" height="1001" alt="Screenshot 2026-12-27 150542" src="https://github.com/user-attachments/assets/3078531d-7037-40a1-8483-727180d197fa" />
+
 
 ## Run locally
 
