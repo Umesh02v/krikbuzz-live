@@ -1,17 +1,33 @@
 # Krikbuzz Live
-Run: `mvn spring-boot:run`, open http://localhost:8080. Test: `mvn test`.
-Env: APP_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, LLM_KEY (optional: LLM_URL, LLM_MODEL). Without LLM_KEY, template commentary and keyword rules are used.
+
+A live cricket score dashboard with ball-by-ball updates, innings summaries, fan chat, and match Q&A.
+
+## Dashboard Preview
+
+![Krikbuzz Live dashboard](assets/krikbuzz-dashboard.jpg)
+
+## Run locally
+
+`mvn spring-boot:run`, then open http://localhost:8080.
+
+Run tests with `mvn test`.
+
+## Configuration
+
+Environment variables: `APP_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `LLM_KEY` (optional: `LLM_URL`, `LLM_MODEL`). Without `LLM_KEY`, template commentary and keyword rules are used.
+
 Storage is a file-based H2 database (`./data`); mount that folder when hosting.
 
-Two instances: `APP_SECRET=change-me docker compose up --build`, then open ports 8080 and 8081. Only app1 runs the simulator.
+## Run two instances
+
+`APP_SECRET=change-me docker compose up --build`, then open ports 8080 and 8081. Only app1 runs the simulator.
 
 ## Walkthrough
-- Missed balls: the client reconnects with its last seq. The server sends the backlog and subscribes it under the broadcast lock, so there is no gap or duplicate.
+
+- Missed balls: the client reconnects with its last sequence number. The server sends the backlog and subscribes it under the broadcast lock, avoiding gaps and duplicates.
 - No invented stats: the LLM only picks an intent; SQL produces every number. Commentary containing numbers is discarded.
-- At 100k fans: the single node breaks first (sockets, memory, one broadcast loop). Next steps: Redis pub/sub across instances, cached score.
+- At 100k fans: a single node becomes the bottleneck (sockets, memory, and one broadcast loop). Next steps: Redis pub/sub across instances and cached scores.
 
-## Choices
-Innings numbers keep increasing as the demo loops. "3 for the next one" means a neighbouring bucket.
+## Current limitations
 
-## Not built
-Push notifications, offline PWA.
+Push notifications and offline PWA support are not implemented.
