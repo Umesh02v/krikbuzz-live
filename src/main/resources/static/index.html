@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Krikbuzz Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#030704;--card:#0a120c;--line:#173323;--light:#eafff1;--dim:#85a893;--green:#2bf08a;--teal:#1c9e60;--amber:#c6ff3d;--out:#ff5d73}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;padding:clamp(12px,3vw,36px);background:radial-gradient(900px 420px at 50% -120px,#0f4a2a,transparent),var(--bg);color:var(--light);font:16px/1.5 Barlow,sans-serif}
+header{text-align:center}h1{margin:0;font-size:clamp(1.2rem,3vw,1.8rem)}#score{font:700 clamp(5rem,14vw,10rem)/1 'Barlow Condensed',sans-serif;color:var(--green);text-shadow:0 0 32px #2bf08a55}
+h2{font-size:1.05rem;margin:0 0 10px;color:var(--green)}#river{display:flex;gap:3px;height:96px;align-items:center;max-width:900px;margin:0 auto}
+#river i{flex:1;border-radius:4px;background:var(--teal);min-height:4px;transform:translateY(calc(var(--y)*-1px))}
+header+p,#river+div,#msg{text-align:center}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;max-width:1500px;margin:12px auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 30px #0008;min-width:0}
+input,button{font:inherit;color:var(--light);background:#06100a;border:1px solid #245238;border-radius:10px;padding:10px 14px;min-width:0}
+button{cursor:pointer;font-weight:600}button:hover{background:var(--green);color:#02140a;border-color:var(--green)}:focus-visible{outline:3px solid var(--amber)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row input{flex:1 1 140px}ul{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+li{padding:8px 0;border-bottom:1px solid var(--line)}.dim{color:var(--dim)}#catch,#msg{color:var(--amber)}#out{display:block;margin:0 auto}
+@media(prefers-reduced-motion:no-preference){button{transition:background .2s}}
+@media(min-width:1000px){main{grid-template-columns:1.3fr 1fr 1fr;align-items:start;grid-auto-flow:dense}
+section:has(#feed){grid-column:1;grid-row:1/span 4}#feed{max-height:70vh}}
+</style>
+<header><h1 id="title">Krikbuzz Live</h1><div id="score">–</div><div id="meta" class="dim" aria-live="polite">Loading the match…</div></header>
+<p id="catch" role="status"></p>
+<div id="river" role="img" aria-label="Momentum of the last 36 balls"></div><div class="dim">Momentum: tall bars are big hits, red drops are wickets.</div>
+<p id="msg" role="alert"></p>
+<button id="out" hidden onclick="logout()">Log out</button><main>
+<section id="auth"><h2>Join the match</h2><div class="row"><input id="name" aria-label="Name" placeholder="Name (to sign up)"><input id="email" aria-label="Email" placeholder="Email"><input id="pw" type="password" aria-label="Password" placeholder="Password"></div><div class="row"><button onclick="enter('login')">Log in</button><button onclick="enter('signup')">Sign up</button></div></section>
+<section><h2 id="next">Call the next over</h2><div class="row"><button onclick="predict('0-5')">0-5 runs</button><button onclick="predict('6-10')">6-10 runs</button><button onclick="predict('11+')">11+ runs</button></div><div id="crowd" class="dim"></div></section>
+<section><h2>Innings summary</h2><p id="summary" style="white-space:pre-line" class="dim">Appears when an innings ends.</p></section>
+<section><h2>Ball by ball</h2><ul id="feed"><li class="dim">Waiting for the first ball.</li></ul></section>
+<section><h2>Ask the match</h2><div class="row"><input id="q" aria-label="Question" placeholder="Who is the top scorer?"><button onclick="voice()">Speak</button><button onclick="ask()">Ask</button></div><p id="answer" aria-live="polite"></p></section>
+<section><h2>Fan chat</h2><ul id="chat"><li class="dim">No messages yet. Say something.</li></ul><div class="row"><input id="text" aria-label="Message" maxlength="200"><button onclick="say()">Send</button></div></section>
+<section><h2>Leaderboard</h2><ul id="lb"></ul></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),base='/api/matches/demo';let token=sessionStorage.t,last=0,wait=500,nxt,gone,missed,river=[];
+async function api(url,body){$('msg').textContent='';try{const r=await fetch(url,body&&{method:'POST',headers:{'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token})},body:JSON.stringify(body)});const d=await r.json();if(r.status==401&&token)logout();if(!r.ok)throw Error(d.message);return d}catch(e){$('msg').textContent=e.message;throw e}}
+function add(list,text,id){const u=$(list);u.querySelector('.dim')?.remove();const li=document.createElement('li');li.textContent=text;if(id)li.id=id;u.prepend(li);while(u.children.length>60)u.lastChild.remove()}
+function draw(){$('river').replaceChildren(...river.map(b=>{const i=document.createElement('i'),h=b.wicket?36:4+b.runs*7;i.style.height=h+'px';i.style.setProperty('--y',b.wicket?-h/2:h/2);if(b.wicket)i.style.background='var(--out)';else if(b.runs>3)i.style.background='var(--amber)';return i}))}
+function ball(b){if(b.seq<=last)return;last=b.seq;if(missed&&Date.now()-gone>0){missed.n++;missed.r+=b.runs;missed.w+=b.wicket}
+ add('feed',`${b.over-1}.${b.ball}  ${b.commentary||b.bowler+' to '+b.batter+', '+(b.wicket?'OUT':b.runs+' run(s)')}`,'b'+b.seq);river=[...river,b].slice(-36);draw();if(b.wicket)navigator.vibrate?.(150)}
+function logout(){token='';delete sessionStorage.t;$('auth').hidden=false;$('out').hidden=true}
+function summary(x){$('summary').textContent='Innings '+x.innings+': '+x.body}
+function score(s){$('title').textContent=s.title;$('score').textContent=s.runs+'/'+s.wickets;$('meta').textContent=`${s.overs} overs, run rate ${s.runRate}, innings ${s.innings}`;nxt=s.next;$('next').textContent='Call over '+nxt.over+' of innings '+nxt.innings;
+ $('crowd').textContent=s.crowd.length?'Crowd picks: '+s.crowd.map(c=>c.bucket+' ('+c.fans+')').join(', '):'No calls yet. Be first.';
+ if(missed){if(missed.n)$('catch').textContent=`While you were away: ${missed.n} balls, ${missed.r} runs, ${missed.w} wickets.`;missed=null}if(over!==s.next.over){over=s.next.over;leaders()}}
+function connect(){const ws=new WebSocket(`${location.protocol=='https:'?'wss':'ws'}://${location.host}/ws?matchId=demo&since=${last}`);
+ ws.onopen=()=>wait=500;ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type=='ball')ball(m);else if(m.type=='score')score(m);else if(m.type=='summary')summary(m);else if(m.type=='chat')add('chat',m.name+': '+m.text);else{const li=$('b'+m.seq);if(li)li.textContent=li.textContent.split('  ')[0]+'  '+m.text}};
+ ws.onclose=()=>{$('meta').textContent='Reconnecting…';if(!missed){missed={n:0,r:0,w:0};gone=Date.now()-1}setTimeout(connect,wait+Math.random()*500);wait=Math.min(wait*2,8000)}}
+let over;async function leaders(){const d=await api(base+'/leaderboard');$('lb').replaceChildren();d.leaderboard.slice().reverse().forEach(x=>add('lb',x.name+': '+x.points+' points'));if(!d.leaderboard.length)$('lb').textContent='No points yet. Call an over to get on the board.'}
+async function enter(k){const d=await api('/api/auth/'+k,{name:$('name').value,email:$('email').value,password:$('pw').value});token=sessionStorage.t=d.token;$('auth').hidden=true;$('out').hidden=false}
+async function predict(bucket){await api(base+'/predictions',{...nxt,bucket});$('msg').textContent='Locked in: '+bucket}
+async function ask(){$('answer').textContent='Checking the scorebook…';$('answer').textContent=(await api(base+'/ask',{question:$('q').value})).answer}
+async function say(){await api(base+'/chat',{text:$('text').value});$('text').value=''}
+function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return $('msg').textContent='Voice is not supported here. Type your question.';const r=new R();r.lang='en-IN';r.onresult=e=>{$('q').value=e.results[0][0].transcript;ask()};r.start()}
+if(token){$('auth').hidden=true;$('out').hidden=false}
+api(base+'/chat').then(d=>d.messages.reverse().forEach(m=>add('chat',m.name+': '+m.text)));
+api(base+'/summaries').then(d=>d.summaries[0]&&summary(d.summaries[0]));
+api('/api/matches').then(m=>{last=Math.max(0,m[0].seq-36);connect()}).catch(()=>{last=0;connect()});
+</script></html>
